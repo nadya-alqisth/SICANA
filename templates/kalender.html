@@ -1,0 +1,65 @@
+﻿{% extends "base_app.html" %}
+{% block title %}Kalender - SICANA{% endblock %}
+{% block body %}
+<style>
+  .calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;}
+  .calhead h2{font-family:var(--display);font-weight:400;font-size:22px;margin:0;}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;}
+  .cal{background:#fff;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);}
+  .cal table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  .cal th{background:var(--ink);color:#fff;font-size:12.5px;padding:8px 4px;font-weight:700;}
+  .cal td{border:1.5px solid var(--ink);vertical-align:top;height:104px;padding:5px;}
+  .cal td.kosong{background:#f3f4f8;}
+  .cal td.today{background:#fff8d6;}
+  .num{font-weight:700;font-size:13px;margin-bottom:4px;display:inline-block;}
+  .today .num{background:var(--ink);color:#fff;padding:0 6px;}
+  .chip{display:block;font-size:11.5px;font-weight:700;padding:2px 5px;margin-bottom:3px;border:1.5px solid var(--ink);
+    text-decoration:none;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chip.merah{background:var(--merah);color:#fff;} .chip.kuning{background:var(--kuning);}
+  .chip.hijau{background:var(--hijau);color:#fff;} .chip.lewat{background:var(--abu);color:#fff;}
+  @media (max-width:620px){
+    .cal td{height:64px;padding:3px;} .cal th{font-size:11px;padding:6px 2px;}
+    .chip{font-size:0;padding:0;height:8px;margin-bottom:2px;}
+    .num{font-size:11.5px;}
+  }
+</style>
+<h1 class="page">KALENDER</h1>
+<p class="lead">Semua jadwalmu dalam tampilan bulanan. Klik jadwal untuk mengeditnya.</p>
+<div class="calhead">
+  <h2>{{ judul_bulan }}</h2>
+  <div class="nav">
+    <a class="btn btn-ghost btn-sm" href="?y={{ prev.y }}&m={{ prev.m }}">&larr; Sebelumnya</a>
+    <a class="btn btn-ghost btn-sm" href="?y={{ now.y }}&m={{ now.m }}">Bulan ini</a>
+    <a class="btn btn-ghost btn-sm" href="?y={{ next.y }}&m={{ next.m }}">Berikutnya &rarr;</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'dashboard' %}">Daftar &amp; tambah</a>
+  </div>
+</div>
+<div class="legend">
+  <span><i class="dot merah"></i> &le; 3 hari</span><span><i class="dot kuning"></i> &le; 5 hari</span>
+  <span><i class="dot hijau"></i> &gt; 5 hari</span><span><i class="dot lewat"></i> sudah lewat</span>
+</div>
+<div class="cal">
+  <table>
+    <thead><tr>{% for h in hari %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for week in weeks %}
+        <tr>
+          {% for cell in week %}
+            {% if cell.day %}
+              <td class="{% if cell.today %}today{% endif %}">
+                <span class="num">{{ cell.day }}</span>
+                {% for item in cell.items %}
+                  <a class="chip {{ item.status }}" href="{% url 'jadwal_edit' item.pk %}" title="{{ item.judul }}">{% if item.waktu %}{{ item.waktu|time:"H:i" }} {% endif %}{{ item.judul }}</a>
+                {% endfor %}
+              </td>
+            {% else %}
+              <td class="kosong"></td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="lead" style="margin-top:14px;">{{ jumlah }} jadwal di bulan ini.</p>
+{% endblock %}
