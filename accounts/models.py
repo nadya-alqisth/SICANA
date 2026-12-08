@@ -87,6 +87,30 @@ class Jadwal(models.Model):
         return f"{d} hari lagi"
 
 
+class MataKuliahScele(models.Model):
+    """
+    Mata kuliah yang pernah terlihat di kalender SCELE seorang user.
+    Diisi tiap sinkron/impor dan tidak ikut terhapus saat jadwalnya dihapus,
+    jadi asistensi mata kuliah itu tetap muncul di kalendernya.
+    """
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mata_kuliah_scele")
+    nama = models.CharField("nama mata kuliah", max_length=120)
+    terakhir_dilihat = models.DateTimeField("terakhir terlihat di SCELE", auto_now=True)
+
+    class Meta:
+        ordering = ["nama"]
+        verbose_name = "mata kuliah SCELE"
+        verbose_name_plural = "mata kuliah SCELE"
+        constraints = [models.UniqueConstraint(fields=["user", "nama"], name="mk_scele_unik_per_user")]
+
+    def __str__(self):
+        return f"{self.nama} ({self.user})"
+
+    @staticmethod
+    def rapikan(nama):
+        return " ".join((nama or "").split())[:120]
+
+
 class Asistensi(models.Model):
     """
     Jadwal asistensi yang diisi manual oleh asdos.

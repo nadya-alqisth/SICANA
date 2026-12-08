@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Asistensi, Jadwal, Profile
+from accounts.models import Asistensi, Jadwal, MataKuliahScele, Profile
 from accounts.peran import PERAN_SESSION_KEY
 from studyhelper.impor import simpan_acara
 
@@ -186,9 +186,20 @@ class AsistensiUntukMahasiswaTests(TestCase):
         self.client.force_login(self.mhs)
         return self.client.get(reverse("dashboard"))
 
+    def ikut(self, user, mata_kuliah):
+        MataKuliahScele.objects.create(user=user, nama=mata_kuliah)
+
+    def ics(self, *acara):
+        """acara: (uid, mata_kuliah, tanggal)"""
+        isi = "".join(
+            f"BEGIN:VEVENT\nUID:{uid}\nSUMMARY:Tugas {mk}\nCATEGORIES:{mk}\n"
+            f"DTSTART;VALUE=DATE:{tgl:%Y%m%d}\nEND:VEVENT\n"
+            for uid, mk, tgl in acara
+        )
+        return f"BEGIN:VCALENDAR\n{isi}END:VCALENDAR\n"
+
     def test_asistensi_mata_kuliah_scele_tampil(self):
-        Jadwal.objects.create(user=self.mhs, judul="Kuis", mata_kuliah="Matematika Diskret 1",
-                              tanggal=self.hari, sumber_uid="1@scele")
+        self.ikut(self.mhs, "Matematika Diskret 1")
         self.asistensi("matematika DISKRET 1", judul="Asis MD1")
         self.asistensi("Basis Data", judul="Asis BD")
         page = self.dashboard_mhs()
@@ -205,17 +216,42 @@ class AsistensiUntukMahasiswaTests(TestCase):
         self.asistensi("Basis Data")
         self.assertEqual(list(self.dashboard_mhs().context["asistensi_diikuti"]), [])
 
+    def test_sinkron_scele_mencatat_mata_kuliah_dan_asistensi_tampil(self):
+        simpan_acara(self.mhs, self.ics(("1@scele", "Kalkulus_1-GSL2027", self.hari)))
+        self.asistensi("Kalkulus_1-GSL2027", judul="Asis Kalkulus")
+        self.assertEqual([a.judul for a in self.dashboard_mhs().context["asistensi_diikuti"]], ["Asis Kalkulus"])
+
+    def test_jadwal_scele_dihapus_asistensi_tetap_tampil(self):
+        simpan_acara(self.mhs, self.ics(("1@scele", "Basis Data", self.hari)))
+        self.asistensi("Basis Data", judul="Asis BD")
+        Jadwal.objects.filter(user=self.mhs).delete()
+        self.assertEqual([a.judul for a in self.dashboard_mhs().context["asistensi_diikuti"]], ["Asis BD"])
+        # sinkron berikutnya tidak menghapus mata kuliah yang sudah tercatat
+        simpan_acara(self.mhs, self.ics(("9@scele", "Statistika", self.hari)))
+        self.assertEqual(set(self.mhs.mata_kuliah_scele.values_list("nama", flat=True)), {"Basis Data", "Statistika"})
+
+    def test_acara_lama_tetap_mencatat_mata_kuliah(self):
+        lama = self.hari - timedelta(days=60)
+        simpan_acara(self.mhs, self.ics(("1@scele", "Basis Data", lama)))
+        self.assertFalse(Jadwal.objects.filter(user=self.mhs).exists())  # acara lama tidak diimpor
+        self.asistensi("Basis Data", judul="Asis BD")
+        self.assertEqual([a.judul for a in self.dashboard_mhs().context["asistensi_diikuti"]], ["Asis BD"])
+
+    def test_sinkron_berulang_tidak_dobel(self):
+        teks = self.ics(("1@scele", "Basis  Data", self.hari), ("2@scele", "Basis Data", self.hari))
+        simpan_acara(self.mhs, teks)
+        simpan_acara(self.mhs, teks)
+        self.assertEqual(list(self.mhs.mata_kuliah_scele.values_list("nama", flat=True)), ["Basis Data"])
+
     def test_asistensi_sendiri_tidak_dobel(self):
-        Jadwal.objects.create(user=self.asdos, judul="Kuis", mata_kuliah="Basis Data",
-                              tanggal=self.hari, sumber_uid="2@scele")
+        self.ikut(self.asdos, "Basis Data")
         self.asistensi("Basis Data")
         self.client.force_login(self.asdos)
         page = self.client.get(reverse("dashboard"))
         self.assertEqual(list(page.context["asistensi_diikuti"]), [])
 
     def test_saran_mata_kuliah_untuk_asdos(self):
-        Jadwal.objects.create(user=self.asdos, judul="Kuis", mata_kuliah="Basis Data",
-                              tanggal=self.hari, sumber_uid="3@scele")
+        self.ikut(self.asdos, "Basis Data")
         self.asistensi("Matematika Diskret 1")
         self.client.force_login(self.asdos)
         s = self.client.session

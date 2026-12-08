@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Asistensi, Jadwal, Profile
+from .models import Asistensi, Jadwal, MataKuliahScele, Profile
 
 
 @admin.register(Profile)
@@ -16,6 +16,12 @@ class JadwalAdmin(admin.ModelAdmin):
     list_display = ("judul", "mata_kuliah", "tanggal", "user")
     search_fields = ("judul", "mata_kuliah", "user__username")
     list_filter = ("tanggal",)
+
+
+@admin.register(MataKuliahScele)
+class MataKuliahSceleAdmin(admin.ModelAdmin):
+    list_display = ("nama", "user", "terakhir_dilihat")
+    search_fields = ("nama", "user__username", "user__profile__nama")
 
 
 @admin.register(Asistensi)

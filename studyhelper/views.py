@@ -62,9 +62,8 @@ class AsistensiForm(forms.ModelForm):
 
 
 def _mata_kuliah_scele(user):
-    """Nama mata kuliah dari jadwal hasil impor SCELE milik user (yang punya sumber_uid)."""
-    nama = user.jadwal.exclude(sumber_uid="").exclude(mata_kuliah="").values_list("mata_kuliah", flat=True)
-    return {" ".join(n.split()) for n in nama}
+    """Nama mata kuliah yang pernah terlihat di kalender SCELE user (tetap ada walau jadwalnya dihapus)."""
+    return set(user.mata_kuliah_scele.values_list("nama", flat=True))
 
 
 def _asistensi_mata_kuliahku(user):
